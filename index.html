@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Streamio — Ver películas</title>
+  <meta name="description" content="Interfaz tipo Netflix: filas, carruseles, reproductor, filtros y más." />
+
+  <style>
+    /* Reset pequeño */
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial; background: #0b0f17; color: #e6eef8; -webkit-font-smoothing:antialiased}
+
+    /* Header */
+    .site-header{position:fixed;left:0;right:0;top:0;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:60;backdrop-filter: blur(6px);background:linear-gradient(180deg, rgba(6,10,15,0.55), rgba(6,10,15,0.15));border-bottom:1px solid rgba(255,255,255,0.03)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:42px;height:42px;border-radius:6px;background:linear-gradient(135deg,#e50914,#ff6b6b);display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+    .brand h1{font-size:18px;letter-spacing:0.4px}
+
+    .nav-actions{display:flex;align-items:center;gap:12px}
+    .nav-actions input[type=search]{width:220px;padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,0.04);color:inherit;outline:none}
+    .pill{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.04);font-size:14px}
+    .avatar{width:38px;height:38px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,0.08);cursor:pointer}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+
+    /* Main hero */
+    main{padding-top:92px}
+    .hero{position:relative;height:56vh;min-height:360px;border-radius:12px;margin:20px 28px;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:36px;color:white}
+    .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%, rgba(6,10,15,0.8) 75%);}
+    .hero-content{position:relative;z-index:2;max-width:720px}
+    .hero-title{font-size:36px;margin-bottom:8px;font-weight:700}
+    .hero-desc{color:rgba(230,238,248,0.9);margin-bottom:18px;line-height:1.35}
+    .hero-actions{display:flex;gap:12px}
+    .btn{padding:10px 18px;border-radius:6px;border:none;cursor:pointer;font-weight:600}
+    .btn-play{background:white;color:#071131}
+    .btn-more{background:rgba(255,255,255,0.12);color:white}
+
+    /* Rows */
+    .rows{padding:18px 28px 80px}
+    .row{margin-bottom:22px}
+    .row h3{font-size:18px;margin:8px 0 12px}
+    .row-cards{display:flex;gap:12px;overflow:auto;padding-bottom:6px}
+    .card{flex:0 0 180px;height:100%;border-radius:8px;background:#111421;position:relative;overflow:hidden;min-height:270px;transition:transform .22s ease,box-shadow .22s ease;cursor:pointer}
+    .card img{width:100%;height:100%;object-fit:cover;display:block}
+    .card:hover{transform:translateY(-8px);box-shadow:0 12px 30px rgba(2,6,23,0.6)}
+    .card .meta{position:absolute;left:8px;bottom:8px;font-size:13px;background:linear-gradient(90deg,rgba(0,0,0,0.6),transparent);padding:6px;border-radius:6px}
+
+    /* Small pill badges */
+    .badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.6);padding:6px 8px;border-radius:6px;font-size:12px}
+
+    /* Scrollbar minimal */
+    .row-cards::-webkit-scrollbar{height:10px}
+    .row-cards::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.06);border-radius:10px}
+
+    /* Modal preview */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:120}
+    .modal.open{display:flex}
+    .modal-backdrop{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.7),rgba(0,0,0,0.85));backdrop-filter:blur(6px)}
+    .modal-card{position:relative;z-index:3;width:min(1200px,95%);height:min(720px,80%);background:#071023;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+    .modal-top{flex:1;display:flex}
+    .modal-video{flex:1;background:#000}
+    .modal-info{width:360px;padding:18px;background:linear-gradient(180deg,rgba(2,6,23,0.9),rgba(2,6,23,0.95));color:#dfeeff}
+    .close-btn{position:absolute;right:12px;top:12px;background:rgba(255,255,255,0.06);border:0;padding:8px;border-radius:8px;cursor:pointer;color:white}
+
+    /* Footer small */
+    footer{padding:32px 28px;color:#9fb3d1;font-size:14px}
+
+    /* Responsive */
+    @media (max-width:900px){
+      .hero{height:48vh;padding:20px}
+      .hero-title{font-size:24px}
+      .card{flex:0 0 140px;min-height:200px}
+      .nav-actions input[type=search]{display:none}
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Streamio</h1>
+        <div style="font-size:12px;color:rgba(230,238,248,0.6)">Películas · Series · Documentales</div>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <input type="search" placeholder="Buscar títulos, actores, géneros..." aria-label="buscar" id="searchBox">
+      <div class="pill">Series</div>
+      <div class="pill">Películas</div>
+      <div class="avatar" title="Tu perfil" id="profileBtn">
+        <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=400&auto=format&fit=crop&ixlib=rb-4.0.3&s=abc" alt="avatar">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" id="hero" style="background-image:url('https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=def');">
+      <div class="hero-content">
+        <div style="font-weight:600;color:#9fb3d1;font-size:13px;margin-bottom:6px">Recomendado para ti</div>
+        <div class="hero-title" id="heroTitle">Gran Aventura: El Amanecer</div>
+        <p class="hero-desc" id="heroDesc">Una épica historia de amistad, misterios y viajes a través de paisajes impresionantes. 2h 13m · Aventura · 2023</p>
+        <div class="hero-actions">
+          <button class="btn btn-play" id="heroPlay">► Reproducir</button>
+          <button class="btn btn-more" id="heroInfo">Más información</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROWS -->
+    <section class="rows">
+      <div class="row">
+        <h3>Lo más popular</h3>
+        <div class="row-cards" id="popularRow"></div>
+      </div>
+
+      <div class="row">
+        <h3>Acción</h3>
+        <div class="row-cards" id="actionRow"></div>
+      </div>
+
+      <div class="row">
+        <h3>Comedias</h3>
+        <div class="row-cards" id="comedyRow"></div>
+      </div>
+
+      <div class="row">
+        <h3>Documentales</h3>
+        <div class="row-cards" id="docRow"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Preview -->
+  <div class="modal" id="modal">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="close-btn" id="closeModal">✕</button>
+      <div class="modal-top">
+        <div class="modal-video" id="modalVideoContainer">
+          <!-- video inserted by JS -->
+        </div>
+        <div class="modal-info">
+          <h2 id="modalTitle">Título de prueba</h2>
+          <p id="modalMeta" style="color:#9fb3d1;margin:6px 0">2023 · 2h 10m · Aventura</p>
+          <p id="modalDesc" style="line-height:1.5;color:#dbefff;">Descripción breve de la película. Suspenso, drama y emociones fuertes.</p>
+
+          <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+            <button class="btn btn-play" id="modalPlay">► Reproducir</button>
+            <button class="btn btn-more" id="modalAdd">+ Mi lista</button>
+          </div>
+
+          <div style="margin-top:18px;font-size:13px;color:#9fb3d1">Reparto</div>
+          <div style="margin-top:8px;font-size:13px;color:#dbefff">A. Actor, B. Actriz, C. Actor Secundario</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    © Streamio — Interfaz de demostración. No contiene contenido protegido real. Diseño inspirado en plataformas de streaming.
+  </footer>
+
+  <script>
+    /* Datos de ejemplo (puedes reemplazarlos por llamadas a tu API) */
+    const sampleMovies = [
+      {id:1,title:'Gran Aventura: El Amanecer',year:2023,duration:'2h 13m',genre:'Aventura',img:'https://images.unsplash.com/photo-1505685296765-3a2736de412f?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=1',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Un viaje épico...'},
+      {id:2,title:'Fuego en la Noche',year:2021,duration:'1h 58m',genre:'Acción',img:'https://images.unsplash.com/photo-1517602302552-471fe67acf66?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=2',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Adrenalina pura...'},
+      {id:3,title:'Risas sin fin',year:2020,duration:'1h 45m',genre:'Comedia',img:'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=3',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Comedia ligera...'},
+      {id:4,title:'El Planeta Azul',year:2019,duration:'1h 30m',genre:'Documental',img:'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=4',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Naturaleza y ciencia...'},
+      {id:5,title:'Velocidad Final',year:2022,duration:'2h 1m',genre:'Acción',img:'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=5',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Carreras y peligro...'},
+      {id:6,title:'Noche de Comedia',year:2024,duration:'1h 40m',genre:'Comedia',img:'https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=6',video:'https://www.w3schools.com/html/mov_bbb.mp4',desc:'Risas garantizadas...'}
+    ];
+
+    // Función para crear tarjetas
+    function createCard(movie){
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.tabIndex = 0;
+      div.setAttribute('data-id', movie.id);
+
+      div.innerHTML = `
+        <img src="${movie.img}" alt="${movie.title}">
+        <div class="badge">${movie.year}</div>
+        <div class="meta">${movie.duration} · ${movie.genre}</div>
+      `;
+
+      // Evento: abrir modal
+      div.addEventListener('click', ()=> openModal(movie));
+      div.addEventListener('keydown', (e)=>{ if(e.key==='Enter') openModal(movie)});
+      return div;
+    }
+
+    // Rellenar filas
+    function fillRow(rowId, filterFn){
+      const container = document.getElementById(rowId);
+      container.innerHTML = '';
+      sampleMovies.filter(filterFn).forEach(m=> container.appendChild(createCard(m)));
+    }
+
+    fillRow('popularRow', ()=> true);
+    fillRow('actionRow', m=> m.genre==='Acción');
+    fillRow('comedyRow', m=> m.genre==='Comedia');
+    fillRow('docRow', m=> m.genre==='Documental');
+
+    // HERO play/info
+    document.getElementById('heroPlay').addEventListener('click', ()=> openModal(sampleMovies[0]));
+    document.getElementById('heroInfo').addEventListener('click', ()=> openModal(sampleMovies[0]));
+
+    // Modal
+    const modal = document.getElementById('modal');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const closeModalBtn = document.getElementById('closeModal');
+
+    function openModal(movie){
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+
+      document.getElementById('modalTitle').textContent = movie.title;
+      document.getElementById('modalMeta').textContent = `${movie.year} · ${movie.duration} · ${movie.genre}`;
+      document.getElementById('modalDesc').textContent = movie.desc;
+
+      const videoContainer = document.getElementById('modalVideoContainer');
+      videoContainer.innerHTML = '';
+
+      const video = document.createElement('video');
+      video.src = movie.video;
+      video.controls = true;
+      video.autoplay = true;
+      video.style.width = '100%';
+      video.style.height = '100%';
+      video.setAttribute('playsinline','');
+
+      videoContainer.appendChild(video);
+    }
+
+    function closeModal(){
+      modal.classList.remove('open');
+      document.body.style.overflow = '';
+      const videoContainer = document.getElementById('modalVideoContainer');
+      videoContainer.innerHTML = '';
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', closeModal);
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeModal(); });
+
+    // Búsqueda simple en el dataset local
+    const searchBox = document.getElementById('searchBox');
+    let searchTimeout;
+    searchBox.addEventListener('input', ()=>{
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(()=>{
+        const q = searchBox.value.trim().toLowerCase();
+        if(!q){ fillRow('popularRow', ()=> true); return; }
+        fillRow('popularRow', m=> m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q));
+      }, 180);
+    });
+
+    // Accesibilidad: focus visible styles (simple)
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Tab'){ document.body.classList.add('show-focus'); }
+    });
+
+    // Guardar en mi lista (localStorage)
+    document.getElementById('modalAdd').addEventListener('click', ()=>{
+      const id = sampleMovies[0].id; // ejemplo simple: agrega el primero
+      const list = JSON.parse(localStorage.getItem('miLista')||'[]');
+      if(!list.includes(id)) list.push(id);
+      localStorage.setItem('miLista', JSON.stringify(list));
+      alert('Agregado a Mi lista');
+    });
+
+    // Atajo: presionar L para reproducir el primero
+    document.addEventListener('keydown', (e)=>{ if(e.key.toLowerCase()==='l'){ openModal(sampleMovies[0]); } });
+
+    // Si quieres integrar con tu página de inicio de sesión existente:
+    // - Substituye sampleMovies por la respuesta de tu API (fetch)
+    // - Mantén las mismas rutas de navegación, y después de login haz window.location.href = '/streamio.html'
+
+  </script>
+</body>
+</html>
